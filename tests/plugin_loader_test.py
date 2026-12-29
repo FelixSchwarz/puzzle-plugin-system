@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: MIT
 # written by: Felix Schwarz (2019)
 
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 from dotmap import DotMap
 
 from schwarz.puzzle_plugins import PluginLoader
@@ -14,6 +17,23 @@ class StaticDotMap(DotMap):
         # to `super(...).__init__()`
         kwargs['_dynamic'] = False
         super(StaticDotMap, self).__init__(*args, **kwargs)
+
+
+def test_duplicate_plugin_name_keeps_first_plugin(monkeypatch, caplog):
+    plugin = object()
+    first = SimpleNamespace(name='shared', module='first', attr=None, load=Mock(return_value=plugin))
+    second = SimpleNamespace(name='shared', module='second', attr=None, load=Mock())
+    monkeypatch.setattr('schwarz.puzzle_plugins.plugin_loader.entry_points',
+                        lambda: {'example': (first, second)})
+
+    loader = PluginLoader('example')
+    loader.init()
+
+    assert loader.activated_plugins['shared'] is plugin
+    first.load.assert_called_once_with()
+    second.load.assert_not_called()
+    assert any(record.levelname == 'WARNING' and 'shared' in record.getMessage()
+               for record in caplog.records)
 
 
 def test_passes_plugin_context_for_init_and_terminate():

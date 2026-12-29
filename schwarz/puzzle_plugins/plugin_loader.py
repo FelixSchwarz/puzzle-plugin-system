@@ -42,9 +42,11 @@ class PluginLoader:
         self.log.debug('%d plugins for entry point "%s" found', len(epoints), self.entry_point_name)
         for epoint in epoints:
             plugin_id = epoint.name
-            # LATER: check for duplicate plugin id
             if not self.is_plugin_enabled(plugin_id):
                 self.log.debug('Skipping plugin %s: not enabled', self._plugin_info(epoint))
+                continue
+            if plugin_id in self.activated_plugins:
+                self.log.warning('Skipping duplicate plugin %s', self._plugin_info(epoint))
                 continue
             self.activated_plugins[plugin_id] = self._plugin_from_entry_point(epoint)
             self.log.debug('Plugin loaded: %s', self._plugin_info(epoint))
